@@ -1,0 +1,314 @@
+
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#111827">
+<title>MY WORKOUT</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 20px;
+  background: #111827;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+.container { max-width: 500px; margin: 20px auto; }
+h1 { text-align: center; color: #4ade80; }
+.subtitle { text-align: center; color: #9ca3af; }
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 25px 0;
+}
+.stat {
+  background: #1f2937;
+  padding: 20px;
+  border-radius: 15px;
+  text-align: center;
+}
+.stat-number {
+  color: #4ade80;
+  font-size: 36px;
+  font-weight: bold;
+  margin-top: 8px;
+}
+input {
+  width: 100%;
+  padding: 15px;
+  border: 1px solid #374151;
+  border-radius: 10px;
+  background: #1f2937;
+  color: white;
+  font-size: 16px;
+  margin-bottom: 10px;
+}
+button {
+  border: none;
+  border-radius: 10px;
+  padding: 13px;
+  font-size: 15px;
+  cursor: pointer;
+  font-weight: bold;
+}
+.add-button {
+  width: 100%;
+  background: #4ade80;
+  color: #111827;
+}
+.exercise {
+  background: #1f2937;
+  border: 1px solid #374151;
+  padding: 16px;
+  border-radius: 14px;
+  margin-top: 14px;
+}
+.exercise-name { font-size: 19px; font-weight: bold; }
+.exercise-count { color: #4ade80; margin: 14px 0; }
+.controls { display: flex; gap: 8px; }
+.minus { background: #374151; color: white; }
+.plus { background: #4ade80; color: #111827; flex: 1; }
+.delete { background: #ef4444; color: white; }
+.save-button {
+  width: 100%;
+  margin-top: 20px;
+  background: #4ade80;
+  color: #111827;
+}
+.history {
+  background: #1f2937;
+  padding: 16px;
+  border-radius: 12px;
+  margin-top: 12px;
+}
+.history h3 { margin-top: 0; color: #4ade80; }
+.history-item {
+  border-bottom: 1px solid #374151;
+  padding: 12px 0;
+}
+.history-item:last-child { border: none; }
+.reset {
+  width: 100%;
+  margin-top: 20px;
+  background: #374151;
+  color: white;
+}
+.empty { color: #9ca3af; text-align: center; margin-top: 25px; }
+</style>
+</head>
+<body>
+<div class="container">
+<h1>MY WORKOUT 💪</h1>
+<p class="subtitle">Твій особистий фітнес-трекер</p>
+
+<div class="stats">
+  <div class="stat">
+    ВСЬОГО ПІДХОДІВ
+    <div class="stat-number" id="total">0</div>
+  </div>
+  <div class="stat">
+    ТРЕНУВАНЬ
+    <div class="stat-number" id="workoutTotal">0</div>
+  </div>
+</div>
+
+<input id="exerciseInput" placeholder="Назва вправи..." maxlength="60">
+<button class="add-button" onclick="addExercise()">+ ДОДАТИ ВПРАВУ</button>
+
+<div id="exerciseList"></div>
+
+<button class="save-button" onclick="saveWorkout()">ЗБЕРЕГТИ ТРЕНУВАННЯ</button>
+
+<h2>ІСТОРІЯ ТРЕНУВАНЬ</h2>
+<div id="historyList"></div>
+
+<button class="reset" onclick="resetWorkout()">СКИНУТИ ПОТОЧНЕ ТРЕНУВАННЯ</button>
+</div>
+
+<script>
+const STORAGE_KEY = "myWorkoutFull";
+
+let data;
+try {
+  data = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+} catch {
+  data = {};
+}
+
+let exercises = Array.isArray(data.exercises) ? data.exercises : [];
+let history = Array.isArray(data.history) ? data.history : [];
+
+function persist() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    exercises,
+    history
+  }));
+  render();
+}
+
+function addExercise() {
+  const input = document.getElementById("exerciseInput");
+  const name = input.value.trim();
+
+  if (!name) {
+    alert("Введи назву вправи!");
+    return;
+  }
+
+  exercises.push({
+    id: Date.now() + Math.random(),
+    name,
+    sets: 0
+  });
+
+  input.value = "";
+  persist();
+}
+
+function changeSets(id, amount) {
+  const exercise = exercises.find(e => e.id === id);
+  if (!exercise) return;
+
+  exercise.sets = Math.max(0, exercise.sets + amount);
+  persist();
+}
+
+function deleteExercise(id) {
+  if (!confirm("Видалити цю вправу?")) return;
+
+  exercises = exercises.filter(e => e.id !== id);
+  persist();
+}
+
+function saveWorkout() {
+  const completed = exercises.filter(e => e.sets > 0);
+  const total = completed.reduce((sum, e) => sum + e.sets, 0);
+
+  if (total === 0) {
+    alert("Спочатку додай хоча б один підхід!");
+    return;
+  }
+
+  history.unshift({
+    date: new Date().toLocaleString("uk-UA"),
+    total,
+    exercises: completed.map(e => ({
+      name: e.name,
+      sets: e.sets
+    }))
+  });
+
+  exercises.forEach(e => e.sets = 0);
+  persist();
+
+  alert("Тренування збережено!");
+}
+
+function resetWorkout() {
+  if (!confirm("Обнулити всі поточні підходи?")) return;
+
+  exercises.forEach(e => e.sets = 0);
+  persist();
+}
+
+function render() {
+  const list = document.getElementById("exerciseList");
+  list.innerHTML = "";
+
+  let currentTotal = 0;
+
+  exercises.forEach(exercise => {
+    currentTotal += exercise.sets;
+
+    const card = document.createElement("div");
+    card.className = "exercise";
+
+    const name = document.createElement("div");
+    name.className = "exercise-name";
+    name.textContent = exercise.name;
+
+    const count = document.createElement("div");
+    count.className = "exercise-count";
+    count.textContent = "Робочі підходи: " + exercise.sets;
+
+    const controls = document.createElement("div");
+    controls.className = "controls";
+
+    const minus = document.createElement("button");
+    minus.className = "minus";
+    minus.textContent = "−1";
+    minus.onclick = () => changeSets(exercise.id, -1);
+
+    const plus = document.createElement("button");
+    plus.className = "plus";
+    plus.textContent = "+1 ПІДХІД";
+    plus.onclick = () => changeSets(exercise.id, 1);
+
+    const remove = document.createElement("button");
+    remove.className = "delete";
+    remove.textContent = "ВИДАЛИТИ";
+    remove.onclick = () => deleteExercise(exercise.id);
+
+    controls.append(minus, plus, remove);
+    card.append(name, count, controls);
+    list.appendChild(card);
+  });
+
+  document.getElementById("total").textContent =
+    history.reduce((sum, w) => sum + w.total, 0) + currentTotal;
+
+  document.getElementById("workoutTotal").textContent = history.length;
+
+  if (exercises.length === 0) {
+    list.innerHTML = '<p class="empty">Додай свою першу вправу!</p>';
+  }
+
+  renderHistory();
+}
+
+function renderHistory() {
+  const list = document.getElementById("historyList");
+  list.innerHTML = "";
+
+  if (history.length === 0) {
+    list.innerHTML = '<p class="empty">Тренувань поки немає.</p>';
+    return;
+  }
+
+  history.forEach(workout => {
+    const item = document.createElement("div");
+    item.className = "history";
+
+    const heading = document.createElement("h3");
+    heading.textContent = workout.date;
+
+    const summary = document.createElement("p");
+    summary.textContent =
+      workout.total + " підходів · " +
+      workout.exercises.length + " вправ";
+
+    item.append(heading, summary);
+
+    workout.exercises.forEach(exercise => {
+      const line = document.createElement("div");
+      line.className = "history-item";
+      line.textContent = exercise.name + " — " +
+        exercise.sets + " підходів";
+      item.appendChild(line);
+    });
+
+    list.appendChild(item);
+  });
+}
+
+document.getElementById("exerciseInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") addExercise();
+});
+
+render();
+</script>
+</body>
+</html>
